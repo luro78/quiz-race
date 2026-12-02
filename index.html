@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>발명과 기술 퀴즈 달리기</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+    background: #f4f6f5; color: #1f2d2b; min-height: 100vh;
+    display: flex; justify-content: center; padding: 24px 16px;
+  }
+  .wrap { width: 100%; max-width: 640px; }
+  h1 { font-size: 26px; text-align: center; margin-bottom: 6px; }
+  .sub { text-align: center; color: #5b6b68; margin-bottom: 24px; }
+  .card {
+    background: #fff; border-radius: 16px; padding: 24px;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.06); margin-bottom: 16px;
+  }
+  .hidden { display: none; }
+  label { display: block; font-weight: 600; margin-bottom: 8px; }
+  input {
+    width: 100%; padding: 14px; font-size: 17px; border: 2px solid #d5dedc;
+    border-radius: 10px; margin-bottom: 16px;
+  }
+  input:focus { outline: none; border-color: #3f6b66; }
+  button {
+    width: 100%; padding: 16px; font-size: 18px; font-weight: 700; border: none;
+    border-radius: 12px; cursor: pointer; background: #3f6b66; color: #fff;
+  }
+  button:hover { background: #335753; }
+  .btn-light { background: #e8eeec; color: #1f2d2b; margin-top: 10px; }
+  .btn-light:hover { background: #dbe4e1; }
+
+  /* ───── 산길 등반 장면 ───── */
+  .scene {
+    position: relative; border-radius: 16px; overflow: hidden;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.10); margin-bottom: 8px; background: #cfe9f6;
+  }
+  .scene svg { display: block; width: 100%; height: auto; }
+  .cloud { animation: drift 70s linear infinite; }
+  .cloud.c2 { animation-duration: 95s; animation-delay: -40s; }
+  .cloud.c3 { animation-duration: 80s; animation-delay: -62s; }
+  @keyframes drift { from { transform: translateX(-160px); } to { transform: translateX(780px); } }
+  .station { fill: #fffbe8; stroke: #a9895a; stroke-width: 1.4; transition: fill .3s; }
+  .station.passed { fill: #ffb347; stroke: #c9791a; }
+  #trail-done { transition: none; }
+  .sparkle { opacity: 0; }
+  .scene.reached .sparkle { opacity: 1; animation: twinkle 1s ease-in-out infinite alternate; }
+  .scene.reached .sparkle.s2 { animation-delay: .3s; }
+  .scene.reached .sparkle.s3 { animation-delay: .6s; }
+  @keyframes twinkle { from { transform: scale(.6); } to { transform: scale(1.25); } }
+  .sparkle { transform-box: fill-box; transform-origin: center; }
+  .summit-label {
+    position: absolute; top: 10px; right: 12px; background: rgba(255,255,255,.88);
+    border-radius: 999px; padding: 4px 12px; font-size: 13px; font-weight: 700; color: #3f6b66;
+  }
+  .scene.reached .summit-label { background: #ffb347; color: #5a2d00; }
+  .progress-text { text-align: right; color: #5b6b68; font-size: 14px; margin-bottom: 16px; }
+
+  /* 문제 */
+  .q-num { color: #e07b39; font-weight: 700; margin-bottom: 8px; }
+  .q-text { font-size: 21px; font-weight: 700; line-height: 1.5; margin-bottom: 20px; }
+  .choices { display: grid; gap: 12px; }
+  .choice { background: #fff; color: #1f2d2b; border: 2px solid #d5dedc; font-size: 20px; }
+  .choice:hover { background: #f1f5f4; }
+  .choice.correct { background: #e3f4e8; border-color: #3a9b5c; }
+  .choice.wrong { background: #fbe6e2; border-color: #d65a45; }
+  .feedback { margin-top: 16px; padding: 14px; border-radius: 10px; line-height: 1.6; }
+  .feedback.ok { background: #e3f4e8; }
+  .feedback.no { background: #fbe6e2; }
+
+  /* 결과 */
+  .score { font-size: 48px; font-weight: 800; text-align: center; color: #3f6b66; }
+  .result-msg { text-align: center; margin: 8px 0 20px; color: #5b6b68; }
+  table { width: 100%; border-collapse: collapse; font-size: 15px; }
+  th, td { padding: 10px 8px; border-bottom: 1px solid #e3ebe9; text-align: left; }
+  th { color: #5b6b68; font-weight: 600; }
+  .ox-o { color: #3a9b5c; font-weight: 700; }
+  .ox-x { color: #d65a45; font-weight: 700; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>🐻 발명과 기술 퀴즈 달리기</h1>
+  <p class="sub">맞히면 한 걸음 위로! 산 정상의 깃발까지 올라가 보세요</p>
+
+  <!-- 시작 화면 -->
+  <div id="start-screen" class="card">
+    <label for="nickname">번호 또는 닉네임 (실명은 쓰지 마세요)</label>
+    <input id="nickname" placeholder="예: 3번, 기술쌤" maxlength="12">
+    <button id="start-btn">출발! ⛰️</button>
+  </div>
+
+  <!-- 게임 화면 -->
+  <div id="game-screen" class="hidden">
+    <div class="scene" id="scene">
+      <span class="summit-label" id="summit-label">⛰️ 정상까지 가는 중</span>
+      <svg viewBox="0 0 640 360" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="곰이 산길을 따라 정상 깃발까지 올라가는 장면">
+        <defs>
+          <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#8fd0f0"/>
+            <stop offset="1" stop-color="#e9f7fc"/>
+          </linearGradient>
+          <linearGradient id="mtn" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#a7b8ae"/>
+            <stop offset="0.45" stop-color="#7d9c80"/>
+            <stop offset="1" stop-color="#547d56"/>
+          </linearGradient>
+          <radialGradient id="sunGlow">
+            <stop offset="0" stop-color="#fff6c2" stop-opacity="1"/>
+            <stop offset="1" stop-color="#fff6c2" stop-opacity="0"/>
+          </radialGradient>
+          <clipPath id="mtn-clip">
+            <path id="mtn-shape" d="M -20 360 L -20 330 C 80 300, 200 220, 300 170 C 380 130, 440 80, 500 58 C 540 78, 580 130, 640 200 L 660 360 Z"/>
+          </clipPath>
+          <g id="pine">
+            <rect x="-1.8" y="-1" width="3.6" height="7" fill="#6b4a2b"/>
+            <polygon points="0,-24 -11,0 11,0" fill="#2f6b4a"/>
+            <polygon points="0,-36 -8.5,-14 8.5,-14" fill="#3b8059"/>
+          </g>
+        </defs>
+
+        <!-- 하늘 · 해 -->
+        <rect width="640" height="360" fill="url(#sky)"/>
+        <circle cx="70" cy="58" r="52" fill="url(#sunGlow)"/>
+        <circle cx="70" cy="58" r="20" fill="#fff3a8"/>
+
+        <!-- 구름 -->
+        <g class="cloud" style="transform:translateX(-160px)">
+          <g fill="#fff" opacity=".92"><ellipse cx="0" cy="70" rx="34" ry="11"/><ellipse cx="-18" cy="64" rx="18" ry="11"/><ellipse cx="14" cy="62" rx="22" ry="13"/></g>
+        </g>
+        <g class="cloud c2">
+          <g fill="#fff" opacity=".85"><ellipse cx="0" cy="38" rx="28" ry="9"/><ellipse cx="-14" cy="33" rx="15" ry="9"/><ellipse cx="12" cy="31" rx="18" ry="11"/></g>
+        </g>
+        <g class="cloud c3">
+          <g fill="#fff" opacity=".8"><ellipse cx="0" cy="108" rx="30" ry="9"/><ellipse cx="-16" cy="103" rx="16" ry="9"/><ellipse cx="14" cy="101" rx="19" ry="11"/></g>
+        </g>
+
+        <!-- 먼 산 -->
+        <path d="M -10 360 L -10 230 L 70 160 L 140 215 L 215 140 L 310 240 L 330 360 Z" fill="#b6cfdd"/>
+        <path d="M 420 360 L 470 230 L 560 150 L 640 215 L 660 360 Z" fill="#a5c0cf"/>
+
+        <!-- 주인공 산 -->
+        <use href="#mtn-shape" fill="url(#mtn)"/>
+        <g clip-path="url(#mtn-clip)">
+          <!-- 능선 음영 -->
+          <path d="M 500 58 C 520 120, 560 220, 600 360 L 700 360 L 700 200 Z" fill="#2c4a38" opacity=".22"/>
+          <path d="M 500 58 C 470 140, 380 230, 330 360 L 450 360 C 480 250, 520 150, 500 58 Z" fill="#fff" opacity=".07"/>
+          <!-- 눈 덮인 봉우리 -->
+          <path d="M 500 58 C 480 70, 465 85, 450 104 L 470 94 L 485 108 L 500 94 L 516 110 L 531 94 L 550 108 C 538 86, 520 70, 500 58 Z" fill="#fdfefe"/>
+          <path d="M 500 58 C 520 70, 538 86, 550 108 L 531 94 L 516 110 L 505 98 Z" fill="#dce9f2"/>
+          <!-- 바위 -->
+          <ellipse cx="205" cy="276" rx="12" ry="6" fill="#8a8f8a"/>
+          <ellipse cx="420" cy="170" rx="10" ry="5" fill="#8e938e"/>
+          <ellipse cx="300" cy="215" rx="9" ry="4.5" fill="#868b86"/>
+          <ellipse cx="455" cy="232" rx="13" ry="6" fill="#8a8f8a"/>
+        </g>
+
+        <!-- 소나무 (산비탈) -->
+        <use href="#pine" transform="translate(560,222) scale(1)"/>
+        <use href="#pine" transform="translate(588,252) scale(1.15)"/>
+        <use href="#pine" transform="translate(530,262) scale(.9)"/>
+        <use href="#pine" transform="translate(604,298) scale(1.25)"/>
+        <use href="#pine" transform="translate(552,306) scale(1.05)"/>
+        <use href="#pine" transform="translate(500,296) scale(.95)"/>
+        <use href="#pine" transform="translate(432,306) scale(.9)"/>
+        <use href="#pine" transform="translate(150,252) scale(.7)"/>
+        <use href="#pine" transform="translate(190,262) scale(.6)"/>
+
+        <!-- 앞쪽 언덕 -->
+        <path d="M 0 345 C 120 330, 220 352, 330 340 S 520 332, 640 346 L 640 360 L 0 360 Z" fill="#4b7d4f"/>
+
+        <!-- 등산로 : 바깥 테두리 → 흙길 → 올라온 길 -->
+        <path id="trail-edge" d="M 40 340 C 130 338, 230 335, 265 318 C 300 300, 190 296, 140 290 C 110 284, 280 272, 340 252 C 385 236, 280 238, 255 226 C 240 220, 400 216, 450 194 C 485 180, 400 162, 385 145 C 372 138, 470 112, 500 64"
+              fill="none" stroke="#8c6d3f" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+        <path id="trail-path" d="M 40 340 C 130 338, 230 335, 265 318 C 300 300, 190 296, 140 290 C 110 284, 280 272, 340 252 C 385 236, 280 238, 255 226 C 240 220, 400 216, 450 194 C 485 180, 400 162, 385 145 C 372 138, 470 112, 500 64"
+              fill="none" stroke="#e8d3a2" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+        <path id="trail-done" d="M 40 340 C 130 338, 230 335, 265 318 C 300 300, 190 296, 140 290 C 110 284, 280 272, 340 252 C 385 236, 280 238, 255 226 C 240 220, 400 216, 450 194 C 485 180, 400 162, 385 145 C 372 138, 470 112, 500 64"
+              fill="none" stroke="#ffb347" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" stroke-dashoffset="9999"/>
+        <g id="stations"></g>
+
+        <!-- 앞쪽 소나무 -->
+        <use href="#pine" transform="translate(335,350) scale(1.2)"/>
+        <use href="#pine" transform="translate(368,354) scale(1)"/>
+        <use href="#pine" transform="translate(615,350) scale(1.3)"/>
+        <use href="#pine" transform="translate(8,352) scale(1.1)"/>
+
+        <!-- 정상 깃발 -->
+        <g id="flag">
+          <line x1="500" y1="10" x2="500" y2="64" stroke="#6b4f2a" stroke-width="3" stroke-linecap="round"/>
+          <path fill="#e5484d" d="M 500 10 C 514 4, 526 16, 544 10 L 544 28 C 526 34, 514 22, 500 28 Z">
+            <animate attributeName="d" dur="1.3s" repeatCount="indefinite"
+              values="M 500 10 C 514 4, 526 16, 544 10 L 544 28 C 526 34, 514 22, 500 28 Z;
+                      M 500 10 C 514 16, 526 4, 544 10 L 544 28 C 526 22, 514 34, 500 28 Z;
+                      M 500 10 C 514 4, 526 16, 544 10 L 544 28 C 526 34, 514 22, 500 28 Z"/>
+          </path>
+          <circle cx="500" cy="9" r="3" fill="#ffd34d"/>
+        </g>
+        <!-- 정상 도착 반짝이 -->
+        <text class="sparkle s1" x="470" y="30" font-size="16">✨</text>
+        <text class="sparkle s2" x="552" y="22" font-size="16">✨</text>
+        <text class="sparkle s3" x="526" y="52" font-size="14">🎉</text>
+
+        <!-- 등반하는 곰 -->
+        <g id="runner" transform="translate(40,340)">
+          <ellipse cx="0" cy="1" rx="13" ry="3.5" fill="#000" opacity=".25"/>
+          <text x="0" y="-2" font-size="34" text-anchor="middle">🐻</text>
+          <text id="oops" x="16" y="-34" font-size="16" text-anchor="middle" opacity="0">💦</text>
+        </g>
+      </svg>
+    </div>
+    <p class="progress-text" id="progress-text"></p>
+
+    <div class="card">
+      <p class="q-num" id="q-num"></p>
+      <p class="q-text" id="q-text"></p>
+      <div class="choices" id="choices"></div>
+      <div id="feedback" class="feedback hidden"></div>
+      <button id="next-btn" class="hidden" style="margin-top:16px">다음 문제 →</button>
+    </div>
+  </div>
+
+  <!-- 결과 화면 -->
+  <div id="result-screen" class="hidden">
+    <div class="card">
+      <p class="score" id="score"></p>
+      <p class="result-msg" id="result-msg"></p>
+      <table>
+        <thead><tr><th>문항</th><th>정답</th><th>결과</th></tr></thead>
+        <tbody id="result-table"></tbody>
+      </table>
+      <button id="retry-btn" style="margin-top:20px">다시 달리기</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ============================================================
+// ✏️ 여기만 바꾸면 내 교과 퀴즈가 됩니다!
+//   q        : 문제 (빈칸은 ___ 로 표시)
+//   choices  : 보기 (몇 개든 가능)
+//   answer   : 정답 (choices 안의 글자와 똑같이)
+//   standard : 성취기준 (내 교과의 성취기준 코드로 바꾸세요)
+//   tip      : 해설
+// ============================================================
+const QUESTIONS = [
+  { id: 1,  q: "기술이 발달하면서 우리 사회에 나타난 변화로 알맞은 것은?",
+    choices: ["생활이 편리해지고 새로운 직업이 생겼다", "기술은 사회에 아무런 영향을 주지 않는다", "기술은 항상 환경에 이롭기만 하다"],
+    answer: "생활이 편리해지고 새로운 직업이 생겼다",
+    standard: "[9기가03-01] 기술의 의미와 특성, 기술 발달에 따른 사회 변화",
+    tip: "기술은 생활을 편리하게 하고 새 직업도 만들지만, 환경 문제처럼 부정적인 영향도 줄 수 있어요. 그래서 기술의 가치를 바르게 판단해야 해요." },
+  { id: 2,  q: "나라마다 다른 충전 단자를 하나로 통일해 어느 기기에나 쓸 수 있게 하는 것은?",
+    choices: ["표준화", "특허", "적정 기술"], answer: "표준화",
+    standard: "[9기가03-02] 기술의 표준화·적정 기술 사례와 사회적 영향",
+    tip: "제품의 규격이나 방식을 정해 같게 맞추는 것이 '표준화'예요. 호환이 잘되어 편리하고 비용도 줄어요." },
+  { id: 3,  q: "전기가 부족한 지역에서 쓰도록, 그 지역의 형편에 맞게 만든 기술(예: 태양광 랜턴)은?",
+    choices: ["적정 기술", "표준화", "첨단 기술"], answer: "적정 기술",
+    standard: "[9기가03-02] 기술의 표준화·적정 기술 사례와 사회적 영향",
+    tip: "그 지역의 환경·경제·문화에 알맞게 만든 작고 쉬운 기술이 '적정 기술'이에요." },
+  { id: 4,  q: "기술적 문제 해결 과정의 순서로 알맞은 것은?",
+    choices: ["문제 확인 → 해결 방안 탐색 → 실행 → 평가", "실행 → 문제 확인 → 평가 → 해결 방안 탐색", "해결 방안 탐색 → 평가 → 문제 확인 → 실행"],
+    answer: "문제 확인 → 해결 방안 탐색 → 실행 → 평가",
+    standard: "[9기가03-03] 기술적 문제 해결 과정의 이해",
+    tip: "먼저 문제를 정확히 확인하고, 해결 방안을 찾아 선택한 뒤, 실행하고, 마지막에 평가해요. 문제가 남으면 다시 반복해요." },
+  { id: 5,  q: "해결 방안을 찾을 때, 아이디어를 가능한 한 많이 자유롭게 떠올리는 사고는?",
+    choices: ["확산적 사고", "수렴적 사고"], answer: "확산적 사고",
+    standard: "[9기가03-03] 확산적 사고와 수렴적 사고를 통한 해결방안 탐색",
+    tip: "아이디어를 넓게 펼치는 것이 '확산적 사고', 그중 가장 알맞은 하나로 좁혀 가는 것이 '수렴적 사고'예요." },
+  { id: 6,  q: "제품을 대량으로 만들기 전에 성능과 문제점을 확인하려고 먼저 만들어 보는 제품은?",
+    choices: ["시제품", "완제품"], answer: "시제품",
+    standard: "[9기가03-04] 해결 방안 시각화, 도면 작성, 시제품 제작·평가",
+    tip: "'시제품'은 시험 삼아 만든 제품이에요. 평가해서 고칠 점을 찾은 뒤 완제품을 만들어요." },
+  { id: 7,  q: "발명에 대한 설명으로 알맞은 것은?",
+    choices: ["생활 속 불편함을 창의적으로 해결해 새로운 물건이나 방법을 만들어 내는 것", "이미 있는 물건을 그대로 베끼는 것", "전문가나 큰 회사만 할 수 있는 일"],
+    answer: "생활 속 불편함을 창의적으로 해결해 새로운 물건이나 방법을 만들어 내는 것",
+    standard: "[9기가03-05] 발명의 개념 이해와 발명 활동 체험",
+    tip: "발명은 누구나 할 수 있어요. 불편함을 발견하고 창의적으로 해결하면 발명의 시작이에요." },
+  { id: 8,  q: "물건의 불편한 점을 찾아 하나씩 나열하며 개선 아이디어를 얻는 발명 기법은?",
+    choices: ["결점 열거법", "희망점 열거법", "강제 결합법"], answer: "결점 열거법",
+    standard: "[9기가03-05] 발명의 개념 이해와 발명 활동 체험",
+    tip: "'결점 열거법'은 단점을, '희망점 열거법'은 바라는 점을 나열해요. '강제 결합법'은 서로 관계없는 것을 억지로 합쳐 봐요." },
+  { id: 9,  q: "발명한 사람이 일정 기간 그 발명을 독점해서 쓸 수 있도록 국가가 주는 권리는?",
+    choices: ["특허권", "저작권", "상표권"], answer: "특허권",
+    standard: "[9기가03-06] 지식재산권의 종류와 특징, 창출·보호·활용",
+    tip: "발명은 '특허권', 상품을 구별하는 이름·로고는 '상표권', 글·음악·그림 같은 창작물은 '저작권'으로 보호해요." },
+  { id: 10, q: "내가 지은 노래 가사나 그린 그림을 보호해 주는 권리는?",
+    choices: ["저작권", "특허권", "상표권"], answer: "저작권",
+    standard: "[9기가03-06] 지식재산권의 종류와 특징, 창출·보호·활용",
+    tip: "문학·음악·미술 같은 창작물은 '저작권'으로 보호돼요. 남의 창작물을 쓸 때는 허락을 받고 출처를 밝혀요." },
+];
+
+// ------------------------------------------------------------
+// 아래부터는 게임 동작 코드예요. (바꾸지 않아도 됩니다)
+// ------------------------------------------------------------
+const $ = (id) => document.getElementById(id);
+const SVGNS = "http://www.w3.org/2000/svg";
+const N = QUESTIONS.length;
+const SUMMIT_M = 1500;          // 정상 높이(표시용, m)
+let nickname = "";
+let current = 0;
+let records = [];      // 이번 판 기록: { question_id, correct, time_ms }
+let questionStart = 0;
+
+// ── 산길 · 곰 이동 ──
+const trail = $("trail-path");
+const trailDone = $("trail-done");
+const runner = $("runner");
+let trailLen = 0;
+let shown = 0;          // 지금 화면에 보이는 진행도 (0~1)
+let rafId = 0;
+let wobbleStart = -1;   // 미끄러짐 시작 시각
+
+function setupTrail() {
+  if (trailLen) return;
+  trailLen = trail.getTotalLength();
+  trailDone.style.strokeDasharray = trailLen;
+  const g = $("stations");
+  g.innerHTML = "";
+  for (let i = 1; i < N; i++) {
+    const p = trail.getPointAtLength(trailLen * i / N);
+    const c = document.createElementNS(SVGNS, "circle");
+    c.setAttribute("cx", p.x); c.setAttribute("cy", p.y); c.setAttribute("r", 3.4);
+    c.setAttribute("class", "station");
+    g.appendChild(c);
+  }
+}
+
+function render(now, moving) {
+  const L = trailLen * shown;
+  const a = trail.getPointAtLength(L);
+  let bob = moving ? -Math.abs(Math.sin(now / 85)) * 4 : 0;   // 걸을 때 통통
+  let rot = 0;
+  const oops = $("oops");
+  if (wobbleStart >= 0) {
+    const t = now - wobbleStart;
+    if (t < 900) { rot = 24 * Math.sin(t / 55) * (1 - t / 900); oops.setAttribute("opacity", 1 - t / 900); }
+    else { wobbleStart = -1; oops.setAttribute("opacity", 0); }
+  }
+  runner.setAttribute("transform", `translate(${a.x.toFixed(1)},${(a.y + bob).toFixed(1)}) rotate(${rot.toFixed(1)})`);
+  trailDone.style.strokeDashoffset = trailLen - L;
+  [...$("stations").children].forEach((c, i) =>
+    c.classList.toggle("passed", shown >= (i + 1) / N - 0.001));
+}
+
+function animateTo(target) {
+  cancelAnimationFrame(rafId);
+  const from = shown;
+  const dur = Math.max(600, Math.abs(target - from) * N * 900);
+  const t0 = performance.now();
+  function step(now) {
+    const k = Math.min(1, (now - t0) / dur);
+    const e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+    shown = from + (target - from) * e;
+    render(now, k < 1 && target !== from);
+    if (k < 1 || wobbleStart >= 0) rafId = requestAnimationFrame(step);
+    else if (shown >= 1) reachSummit();
+  }
+  rafId = requestAnimationFrame(step);
+}
+
+function reachSummit() {
+  $("scene").classList.add("reached");
+  $("summit-label").textContent = "🚩 정상 도착!";
+}
+
+function updateText() {
+  const c = records.filter(r => r.correct).length;
+  const m = Math.round(c / N * SUMMIT_M);
+  $("progress-text").textContent = `맞힌 문제 ${c} / ${N} · 현재 고도 ${m}m / ${SUMMIT_M}m`;
+}
+
+// snap=true : 애니메이션 없이 제자리로(새 판 시작)
+function moveRunner(snap) {
+  setupTrail();
+  const target = records.filter(r => r.correct).length / N;
+  if (snap) {
+    cancelAnimationFrame(rafId);
+    shown = target; wobbleStart = -1;
+    $("scene").classList.remove("reached");
+    $("summit-label").textContent = "⛰️ 정상까지 가는 중";
+    render(performance.now(), false);
+  } else {
+    animateTo(target);
+  }
+  updateText();
+}
+
+function stumble() {          // 틀리면 미끄러져 휘청!
+  wobbleStart = performance.now();
+  animateTo(shown);
+  updateText();
+}
+
+function shuffle(arr) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+function show(screen) {
+  ["start-screen", "game-screen", "result-screen"].forEach(s =>
+    $(s).classList.toggle("hidden", s !== screen));
+}
+
+function showQuestion() {
+  const item = QUESTIONS[current];
+  $("q-num").textContent = `${current + 1}번 문제`;
+  $("q-text").textContent = item.q;
+  $("feedback").classList.add("hidden");
+  $("next-btn").classList.add("hidden");
+  const box = $("choices");
+  box.innerHTML = "";
+  shuffle(item.choices).forEach(choice => {
+    const btn = document.createElement("button");
+    btn.className = "choice";
+    btn.textContent = choice;
+    btn.onclick = () => answer(choice, btn);
+    box.appendChild(btn);
+  });
+  questionStart = Date.now();
+}
+
+function answer(choice, btn) {
+  const item = QUESTIONS[current];
+  const correct = choice === item.answer;
+  records.push({ question_id: item.id, correct, time_ms: Date.now() - questionStart });
+
+  document.querySelectorAll(".choice").forEach(b => {
+    b.disabled = true;
+    if (b.textContent === item.answer) b.classList.add("correct");
+  });
+  if (!correct) btn.classList.add("wrong");
+
+  const fb = $("feedback");
+  fb.className = "feedback " + (correct ? "ok" : "no");
+  fb.innerHTML = (correct ? "⭕ 정답! 한 걸음 더 올라가요!<br>" : `❌ 정답은 <b>${item.answer}</b>예요. 미끄러졌어요!<br>`) + item.tip;
+  if (correct) moveRunner(false); else stumble();
+
+  $("next-btn").textContent = current === QUESTIONS.length - 1 ? "결과 보기 🏁" : "다음 문제 →";
+  $("next-btn").classList.remove("hidden");
+}
+
+function next() {
+  current++;
+  if (current < QUESTIONS.length) showQuestion();
+  else finish();
+}
+
+// 결과 저장: 지금(1단계)은 이 브라우저에만 저장해요.
+// 3단계에서 이 함수만 바꾸면 Supabase(DB)에 저장되고, 교사 현황판에 나타나요.
+function saveResults(rows) {
+  const saved = JSON.parse(localStorage.getItem("quiz_results") || "[]");
+  localStorage.setItem("quiz_results", JSON.stringify(saved.concat(rows)));
+}
+
+function finish() {
+  const now = new Date().toISOString();
+  saveResults(records.map(r => ({ nickname, ...r, created_at: now })));
+
+  const correctCount = records.filter(r => r.correct).length;
+  $("score").textContent = `${correctCount} / ${QUESTIONS.length}`;
+  $("result-msg").textContent =
+    correctCount === QUESTIONS.length ? `🏆 ${nickname}님, 정상에 깃발을 꽂았어요!` :
+    correctCount >= QUESTIONS.length * 0.7 ? `👏 ${nickname}님, 정상 코앞까지 잘 올랐어요!` :
+    `💪 ${nickname}님, 해설을 보고 한 번 더 올라 볼까요?`;
+
+  $("result-table").innerHTML = records.map((r, i) => {
+    const item = QUESTIONS.find(q => q.id === r.question_id);
+    return `<tr><td>${i + 1}</td><td>${item.answer}</td>
+      <td class="${r.correct ? "ox-o" : "ox-x"}">${r.correct ? "O" : "X"}</td></tr>`;
+  }).join("");
+  show("result-screen");
+}
+
+function start() {
+  nickname = $("nickname").value.trim();
+  if (!nickname) { alert("번호나 닉네임을 입력해 주세요."); return; }
+  current = 0;
+  records = [];
+  show("game-screen");      // 화면에 보인 뒤에 산길 길이를 계산해요
+  moveRunner(true);
+  showQuestion();
+}
+
+$("start-btn").onclick = start;
+$("nickname").addEventListener("keydown", e => { if (e.key === "Enter") start(); });
+$("next-btn").onclick = next;
+$("retry-btn").onclick = () => show("start-screen");
+</script>
+</body>
+</html>
